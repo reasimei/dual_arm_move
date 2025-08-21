@@ -1,0 +1,44 @@
+{
+  "configurations": [
+    {
+      "browse": {
+        "databaseFilename": "${default}",
+        "limitSymbolsToIncludedHeaders": false
+      },
+      "includePath": [
+        "/home/zjw/dual_arm_ws/devel/include/**",
+        "/home/zjw/catkin_ws/devel/include/**",
+        "/opt/ros/noetic/include/**",
+        "/home/zjw/dual_arm_ws/src/dual_arm_manipulation/dual_arm_manipulation/dual_arm_robot_applications/include/**",
+        "/home/zjw/dual_arm_ws/src/dual_arm_manipulation/dual_arm_manipulation/joint_trajectory_admittance_controller/include/**",
+        "/home/zjw/dual_arm_ws/src/dual_arm_manipulation/dual_arm_manipulation/my_cart_controller_pkg/include/**",
+        "/home/zjw/dual_arm_ws/src/dual_arm_manipulation/dual_arm_manipulation/my_controller_pkg/include/**",
+        "/home/zjw/dual_arm_ws/src/dual_arm_manipulation/robotiq/robotiq_action_server/include/**",
+        "/home/zjw/dual_arm_ws/src/dual_arm_manipulation/robotiq/robotiq_c_model_control/include/**",
+        "/home/zjw/dual_arm_ws/src/dual_arm_manipulation/robotiq/robotiq_ethercat/include/**",
+        "/home/zjw/dual_arm_ws/src/dual_arm_manipulation/robotiq/robotiq_force_torque_sensor/include/**",
+        "/home/zjw/dual_arm_ws/src/dual_arm_manipulation/robotiq/robotiq_s_model_articulated_gazebo_plugins/include/**",
+        "/home/zjw/dual_arm_ws/src/dual_arm_manipulation/robotiq/robotiq_s_model_control/include/**",
+        "/home/zjw/catkin_ws/src/global_nav/tuw_geometry-noetic/include/**",
+        "/home/zjw/catkin_ws/src/global_nav/tuw_msgs-noetic/tuw_geometry_msgs/include/**",
+        "/home/zjw/catkin_ws/src/global_nav/tuw_multi_robot-noetic/tuw_multi_robot_ctrl/include/**",
+        "/home/zjw/catkin_ws/src/global_nav/tuw_multi_robot-noetic/tuw_multi_robot_goal_generator/include/**",
+        "/home/zjw/catkin_ws/src/global_nav/tuw_multi_robot-noetic/tuw_multi_robot_local_behavior_controller/include/**",
+        "/home/zjw/catkin_ws/src/global_nav/tuw_multi_robot-noetic/tuw_multi_robot_router/include/**",
+        "/home/zjw/catkin_ws/src/global_nav/tuw_multi_robot-noetic/tuw_multi_robot_rviz/include/**",
+        "/home/zjw/catkin_ws/src/global_nav/tuw_msgs-noetic/tuw_nav_msgs/include/**",
+        "/home/zjw/catkin_ws/src/global_nav/tuw_msgs-noetic/tuw_vehicle_msgs/include/**",
+        "/home/zjw/catkin_ws/src/global_nav/tuw_multi_robot-noetic/tuw_voronoi_graph/include/**",
+        "/home/zjw/dual_arm2_ws/src/dual_arm_demo/universal_robot/ur_kinematics/include/**",
+        "/home/zjw/dual_arm_ws/src/dual_arm_manipulation/ur_modern_driver/include/**",
+        "/usr/include/**"
+      ],
+      "name": "ROS",
+      "intelliSenseMode": "gcc-x64",
+      "compilerPath": "/usr/bin/gcc",
+      "cStandard": "gnu11",
+      "cppStandard": "c++14"
+    }
+  ],
+  "version": 4
+}
