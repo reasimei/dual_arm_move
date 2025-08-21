@@ -9,6 +9,8 @@
 #include <moveit/planning_scene_monitor/planning_scene_monitor.h>
 #include <moveit/robot_model_loader/robot_model_loader.h>
 #include <tf2_ros/transform_listener.h> 
+#include <std_msgs/Float64.h>
+
 
 void allowCollisionWithObject(const std::string& object_id, const std::vector<std::string>& touch_links)
 {
@@ -231,6 +233,9 @@ int main(int argc, char**argv)
     ros::AsyncSpinner spinner(8);
     spinner.start();
 
+    ros::Publisher pub_rocket = nh.advertise<std_msgs::Float64>("/rocket_wrist_3_effort_controller/command", 10);
+    ros::Publisher pub_groot  = nh.advertise<std_msgs::Float64>("/groot_wrist_3_effort_controller/command", 10);
+
     moveit::planning_interface::PlanningSceneInterface planning_scene_interface;
 
     // 初始化运动组（确保只声明一次，与SRDF中的名称匹配）
@@ -308,7 +313,8 @@ int main(int argc, char**argv)
     bool flag = 0;
     // flag = planDualArmToPoses(rng_group_interface, rocket_pre_grasp, groot_pre_grasp);
     
-    std::vector<double> joint_values = {2.304, -0.931, 1.467, -3.640, -2.304, 0.026,4.007,-2.171,-1.479, 0.486,2.299,-5.877};
+    std::vector<double> joint_values = {2.304, -0.931, 1.467, -3.640, -2.304, 0.026,4.007,-2.171,-1.479, 0.486,2.299,-5.877};//含末端
+    // std::vector<double> joint_values = {2.304, -0.931, 1.467, -3.640, -2.304,4.007,-2.171,-1.479, 0.486,2.299};//不含wrist_3末端
     // std::vector<double> joint_values = {2.085, -0.463, 1.623, -4.346, -1.979, -0.022, -2.222, -2.720, -1.364, 0.929, 2.204, 0.005};
     flag = setJoints(rng_group_interface, joint_values);//rocket-groot
     
@@ -331,8 +337,8 @@ int main(int argc, char**argv)
     geometry_msgs::Pose groot_grasp = groot_pre_grasp;
     
     // 降低高度接触物体顶部
-    rocket_grasp.position.z = object_pose.position.z + 0.12; // 接触物体
-    groot_grasp.position.z = object_pose.position.z +0.12;
+    rocket_grasp.position.z = object_pose.position.z + 0.13; // 接触物体
+    groot_grasp.position.z = object_pose.position.z +0.13;
     
     // 靠近物体，确保接触（根据物体宽度调整）
     rocket_grasp.position.y = object_pose.position.y + 0.1; // 右臂向左移动接触物体
@@ -346,7 +352,7 @@ int main(int argc, char**argv)
     attached_object.link_name = "groot_wrist_3_link";  
     attached_object.object.id = "object_to_carry";                 // 场景中已有的物体 ID
     attached_object.object.operation = moveit_msgs::CollisionObject::ADD;
-
+    std_msgs::Float64 effort;
     // joint_values = {2.166, -0.258, 1.020, -3.903, -2.166, -3.142, -2.166, -2.883, -1.020, 0.762, 2.166, 0};
     // flag = setJoints(rng_group_interface, joint_values);
     if(flag)
@@ -356,6 +362,12 @@ int main(int argc, char**argv)
         rng_group_interface.attachObject("object_to_carry", "groot_wrist_3_link", allow_touch_links);
         // rng_group_interface.attachObject("object_to_carry", "rocket_wrist_3_link", allow_touch_links);
         auto attached_objects = planning_scene_interface.getAttachedObjects({"object_to_carry"});
+        // // 抓取前施加夹爪力矩
+        
+        effort.data = 20.0;  // 力矩大小，单位 N·m，可按需调整
+        pub_rocket.publish(effort);
+        pub_groot.publish(effort);
+        ROS_INFO("Gripper effort applied: %.2f Nm", effort.data);
         if (!attached_objects.empty()) {
             ROS_INFO("Object is attached successfully.");
         }
@@ -424,7 +436,11 @@ int main(int argc, char**argv)
     }
 
     rng_group_interface.detachObject("object_to_carry");
-
+    // 释放夹爪
+    effort.data = 0.0;
+    pub_rocket.publish(effort);
+    pub_groot.publish(effort);
+    ROS_INFO("Gripper released");
     
     // 5. 离开物体（释放）
     geometry_msgs::Pose rocket_release = rocket_place2;

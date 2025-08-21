@@ -48,5 +48,8 @@
         <child link="table"/>
         <origin xyz="0 0 0" rpy="0 0 0"/>
     </joint>
+    <gazebo reference="table">
+        <material>Gazebo/Wood</material>
+    </gazebo>
 
 </robot> 

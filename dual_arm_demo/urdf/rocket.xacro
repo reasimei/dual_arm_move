@@ -32,6 +32,18 @@
     <xacro:arg name="safety_pos_margin" default="0.15" />
     <xacro:arg name="safety_k_position" default="20" />
 
+    <transmission name="rocket_wrist_3_trans">
+      <type>transmission_interface/SimpleTransmission</type>
+      <joint name="rocket_wrist_3_joint">
+        <hardwareInterface>hardware_interface/PositionJointInterface</hardwareInterface>
+        <hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface>
+      </joint>
+      <actuator name="rocket_wrist_3_motor">
+        <hardwareInterface>hardware_interface/PositionJointInterface</hardwareInterface>
+        <mechanicalReduction>1</mechanicalReduction>
+      </actuator>
+    </transmission>
+    
     <!-- Instantiate the Gazebo robot and pass it all the required arguments. -->
     <xacro:ur_robot_gazebo
       prefix="rocket_"

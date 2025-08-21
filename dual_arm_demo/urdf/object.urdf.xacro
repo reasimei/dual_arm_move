@@ -24,4 +24,11 @@
     </collision>
   </link>
 
+  <gazebo reference="object_link">
+    <mu1>2</mu1>
+    <mu2>2</mu2>
+    <kp>50000</kp>
+    <kd>0.5</kd>
+</gazebo>
+
 </robot>
