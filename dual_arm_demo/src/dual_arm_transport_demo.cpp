@@ -367,6 +367,7 @@ int main(int argc, char**argv)
         effort.data = 20.0;  // 力矩大小，单位 N·m，可按需调整
         pub_rocket.publish(effort);
         pub_groot.publish(effort);
+        ros::Duration(0.5).sleep();
         ROS_INFO("Gripper effort applied: %.2f Nm", effort.data);
         if (!attached_objects.empty()) {
             ROS_INFO("Object is attached successfully.");

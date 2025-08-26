@@ -86,17 +86,17 @@
     </gazebo>
 
     <gazebo reference="${prefix}wrist_3_link">
-        <mu1>2.0</mu1>          <!-- 主摩擦系数 -->
-        <mu2>2.0</mu2>          <!-- 次摩擦系数 -->
+        <mu1>20.0</mu1>          <!-- 主摩擦系数 -->
+        <mu2>20.0</mu2>          <!-- 次摩擦系数 -->
         <kp>100000</kp>         <!-- 接触刚度 -->
-        <kd>1.0</kd>            <!-- 接触阻尼 -->
+        <kd>5.0</kd>            <!-- 接触阻尼 -->
     </gazebo>
 
     <gazebo reference="${prefix}ee_link">
-        <mu1>2.0</mu1>
-        <mu2>2.0</mu2>
+        <mu1>20.0</mu1>
+        <mu2>20.0</mu2>
         <kp>100000</kp>
-        <kd>1.0</kd>
+        <kd>5.0</kd>
     </gazebo>
     <!--
       Inject Gazebo ROS Control plugin, which allows us to use ros_control
