@@ -3,23 +3,23 @@
 
   <link name="object_link">
     <inertial>
-      <origin xyz="0 0 0.1" rpy="0 0 0"/>
+      <origin xyz="0.36 0 1.03" rpy="0 0 0"/>
       <mass value="0.5"/>
       <inertia ixx="0.001" iyy="0.001" izz="0.001" ixy="0" ixz="0" iyz="0"/>
     </inertial>
     <visual>
-      <origin xyz="0 0 0.1" rpy="0 0 0"/>
+      <origin xyz="0.36 0 1.03" rpy="0 0 0"/>
       <geometry>
-        <box size="0.2 0.2 0.4"/>
+        <box size="0.1 0.42 0.1"/>
       </geometry>
       <material name="green">
         <color rgba="0 1 0 1"/>
       </material>
     </visual>
     <collision>
-      <origin xyz="0 0 0.1" rpy="0 0 0"/>
+      <origin xyz="0.36 0 1.03" rpy="0 0 0"/>
       <geometry>
-        <box size="0.2 0.2 0.4"/>
+        <box size="0.1 0.42 0.1"/>
       </geometry>
     </collision>
   </link>
@@ -29,6 +29,6 @@
     <mu2>20</mu2>
     <kp>50000</kp>
     <kd>0.5</kd>
-</gazebo>
+  </gazebo>
 
 </robot>

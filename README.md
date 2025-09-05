@@ -48,5 +48,31 @@ gazebo：
 roslaunch moveit_setup_assistant setup_assistant.launch
 ```
 
+导入新的机器人模型
+1.将urdf文件解压到universal_robot文件夹下
+2.执行catkin build && source ~/dual_arm2_ws/devel/setup.bash，将包纳入工作空间
+3.在MoveIt Setup Assistant中导入新机器人模型，生成新的config，launch文件保存在my_arm_moveit中
+4.添加虚拟 world_link 在 seag2.urdf.xacro 或 .urdf 文件中：
+<link name="world"/>
 
+<joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 1" rpy="0 0 0"/>
+</joint>
+
+5.srdf     
+    <group name="rocket_and_groot">
+        <group name="right_rocket"/>
+        <group name="left_groot"/>
+    </group>
+
+6.urdf hardware_interface/EffortJointInterface替换成hardware_interface/PositionJointInterface（不会抖了）
+
+
+问题：关节容差设置无效？constraints-goal
+[WARN] [1756381863.338562627, 261.101000000]: Controller '/left_groot_controller' failed with error GOAL_TOLERANCE_VIOLATED: L_shoulder_pitch_Joint goal error -0.000163
+[WARN] [1756381863.338610141, 261.101000000]: Controller handle /left_groot_controller reports status ABORTED
+解决：修改ros_controllers.yaml文件
+stopped_velocity_tolerance: 0 # 速度小于这个值认为停止，之前为0.02，还没到达目标就停止了
 

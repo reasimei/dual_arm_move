@@ -1,0 +1,7 @@
+trajectory_execution:
+  execution_duration_monitoring: false
+  allowed_goal_duration_margin: 2.0
+  allowed_start_tolerance: 0.5
+  allowed_execution_duration_scaling: 2.0
+  allowed_goal_tolerance: 0.5
+  allow_partial_joints_goal: true

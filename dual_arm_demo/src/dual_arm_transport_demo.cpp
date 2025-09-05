@@ -10,7 +10,8 @@
 #include <moveit/robot_model_loader/robot_model_loader.h>
 #include <tf2_ros/transform_listener.h> 
 #include <std_msgs/Float64.h>
-
+#include <tf2_eigen/tf2_eigen.h>
+#include <tf2/LinearMath/Matrix3x3.h>
 
 void allowCollisionWithObject(const std::string& object_id, const std::vector<std::string>& touch_links)
 {
@@ -29,7 +30,7 @@ void allowCollisionWithObject(const std::string& object_id, const std::vector<st
     planning_scene_monitor->startStateMonitor();
     
     // 等待监视器完全加载（这是一个好习惯）
-    ros::Duration(1.0).sleep();
+    // ros::Duration(1.0).sleep();
 
     // --- 步骤 2: 获取并锁定场景以进行读写 ---
     { // 使用大括号创建一个作用域，确保锁在完成后自动释放
@@ -58,25 +59,45 @@ void allowCollisionWithObject(const std::string& object_id, const std::vector<st
 
     ROS_INFO("Successfully allowed collision between '%s' and specified links.", object_id.c_str());
 }
-void printPose(const geometry_msgs::Pose& rocket_pose, const geometry_msgs::Pose& groot_pose)
+void printPose(moveit::core::RobotStatePtr kinematic_state)
 {
-    ROS_INFO_STREAM("[rocket] Target pose: position("
-        << rocket_pose.position.x << ", "
-        << rocket_pose.position.y << ", "
-        << rocket_pose.position.z << ")");
+    // 3. 计算正向运动学
+    // 替换 "your_end_effector_link" 为你的末端连杆名称
+    const Eigen::Isometry3d& end_effector_state = kinematic_state->getGlobalLinkTransform("R_wrist_roll_Link");
 
-    ROS_INFO_STREAM("[groot] Target pose: position("
-        << groot_pose.position.x << ", "
-        << groot_pose.position.y << ", "
-        << groot_pose.position.z << ")");
+    // 4. 提取并打印 XYZ 和 RPY
+    // 将 Eigen::Isometry3d 转换为 geometry_msgs::Pose
+    geometry_msgs::Pose end_effector_pose = tf2::toMsg(end_effector_state);
+
+    // 从四元数获取RPY
+    tf2::Quaternion q(
+        end_effector_pose.orientation.x,
+        end_effector_pose.orientation.y,
+        end_effector_pose.orientation.z,
+        end_effector_pose.orientation.w);
+    tf2::Matrix3x3 m(q);
+    double roll, pitch, yaw;
+    m.getRPY(roll, pitch, yaw);
+    
+    ROS_INFO_STREAM("End Effector Position (XYZ): "
+        << end_effector_pose.position.x << ", "
+        << end_effector_pose.position.y << ", "
+        << end_effector_pose.position.z);
+        
+    ROS_INFO_STREAM("End Effector Orientation (RPY): "
+        << roll << ", "
+        << pitch << ", "
+        << yaw);
 }
 bool setJoints(
   moveit::planning_interface::MoveGroupInterface& rng_group_interface,
+  moveit::planning_interface::MoveGroupInterface& rocket_group_interface,
+  moveit::planning_interface::MoveGroupInterface& groot_group_interface,
   const std::vector<double>& joint_values)
 {
     const moveit::core::RobotModelConstPtr& robot_model = rng_group_interface.getRobotModel();
-    const moveit::core::JointModelGroup* rocket_joint_model_group = robot_model->getJointModelGroup("rocket");
-    const moveit::core::JointModelGroup* groot_joint_model_group = robot_model->getJointModelGroup("groot");
+    const moveit::core::JointModelGroup* rocket_joint_model_group = robot_model->getJointModelGroup("right_rocket");
+    const moveit::core::JointModelGroup* groot_joint_model_group = robot_model->getJointModelGroup("left_groot");
     const std::vector<std::string>& rocket_joint_names = rocket_joint_model_group->getVariableNames();
     const std::vector<std::string>& groot_joint_names = groot_joint_model_group->getVariableNames();
     moveit::core::RobotStatePtr current_state = rng_group_interface.getCurrentState();
@@ -87,7 +108,13 @@ bool setJoints(
     all_joint_names.insert(all_joint_names.end(), groot_joint_names.begin(), groot_joint_names.end());
 
     moveit::core::MoveItErrorCode plan_result;
-
+    rng_group_interface.setGoalPositionTolerance(0.01); // 位置容差 (1 厘米)
+    rng_group_interface.setGoalOrientationTolerance(0.05); // 姿态容差 (约 2.8 度)
+    rocket_group_interface.setGoalPositionTolerance(0.01); // 位置容差 (1 厘米)
+    rocket_group_interface.setGoalOrientationTolerance(0.05); // 姿态容差 (约 2.8 度)
+    groot_group_interface.setGoalPositionTolerance(0.01); // 位置容差 (1 厘米)
+    groot_group_interface.setGoalOrientationTolerance(0.05); // 姿态容差 (约 2.8 度)
+    
     // 确保两个vector的大小一致
     if (all_joint_names.size() == joint_values.size()) {
         // 1. 一次性调用设置所有目标
@@ -106,7 +133,14 @@ bool setJoints(
     // 3. 使用同一个变量进行判断和打印
     if (plan_result == moveit::core::MoveItErrorCode::SUCCESS) {
         ROS_INFO("Planning successful (Code: %d). Executing plan.", plan_result.val);
-        rng_group_interface.execute(my_plan);
+        moveit::core::MoveItErrorCode error_code = rng_group_interface.execute(my_plan);
+        // rng_group_interface.execute(my_plan);
+        if (error_code.val == moveit_msgs::MoveItErrorCodes::CONTROL_FAILED) 
+        {
+            ROS_WARN("Ignoring small tolerance violation, considering execution successful");
+            error_code.val=moveit_msgs::MoveItErrorCodes::SUCCESS;
+        }
+
         return true; // 或者对应的成功处理
     } else {
         // 打印出真正的失败原因
@@ -122,8 +156,8 @@ bool planDualArmToPoses(
     // --- 1. 设置 ---
     // 获取机器人模型和各个臂的关节模型组
     const moveit::core::RobotModelConstPtr& robot_model = rng_group_interface.getRobotModel();
-    const moveit::core::JointModelGroup* rocket_joint_model_group = robot_model->getJointModelGroup("rocket");
-    const moveit::core::JointModelGroup* groot_joint_model_group = robot_model->getJointModelGroup("groot");
+    const moveit::core::JointModelGroup* rocket_joint_model_group = robot_model->getJointModelGroup("right_rocket");
+    const moveit::core::JointModelGroup* groot_joint_model_group = robot_model->getJointModelGroup("left_groot");
     const std::vector<std::string>& rocket_joint_names = rocket_joint_model_group->getVariableNames();
     const std::vector<std::string>& groot_joint_names = groot_joint_model_group->getVariableNames();
     std::vector<double> rocket_joint_values;
@@ -233,21 +267,28 @@ int main(int argc, char**argv)
     ros::AsyncSpinner spinner(8);
     spinner.start();
 
-    ros::Publisher pub_rocket = nh.advertise<std_msgs::Float64>("/rocket_wrist_3_effort_controller/command", 10);
-    ros::Publisher pub_groot  = nh.advertise<std_msgs::Float64>("/groot_wrist_3_effort_controller/command", 10);
+    // ros::Publisher pub_rocket = nh.advertise<std_msgs::Float64>("/rocket_wrist_3_effort_controller/command", 10);
+    // ros::Publisher pub_groot  = nh.advertise<std_msgs::Float64>("/groot_wrist_3_effort_controller/command", 10);
 
     moveit::planning_interface::PlanningSceneInterface planning_scene_interface;
 
     // 初始化运动组（确保只声明一次，与SRDF中的名称匹配）
     moveit::planning_interface::MoveGroupInterface rng_group_interface("rocket_and_groot");
-    moveit::planning_interface::MoveGroupInterface rocket_group_interface("rocket"); // 右臂
-    moveit::planning_interface::MoveGroupInterface groot_group_interface("groot");   // 左臂
-
+    moveit::planning_interface::MoveGroupInterface rocket_group_interface("right_rocket"); // 右臂
+    moveit::planning_interface::MoveGroupInterface groot_group_interface("left_groot");   // 左臂 与看到是镜像，其实是右臂
+    
     // 设置规划参数
     rng_group_interface.setMaxVelocityScalingFactor(0.3);
     rng_group_interface.setMaxAccelerationScalingFactor(0.3);
-    rng_group_interface.setPlanningTime(50.0);
-    rng_group_interface.setNumPlanningAttempts(80.0);
+    rng_group_interface.setPlanningTime(5.0);
+    rng_group_interface.setNumPlanningAttempts(10.0);
+
+    // rocket_group_interface.setGoalPositionTolerance(0.01); // 位置容差 (1 厘米)
+    // rocket_group_interface.setGoalOrientationTolerance(0.05); // 姿态容差 (约 2.8 度)
+    // groot_group_interface.setGoalPositionTolerance(0.01); // 位置容差 (1 厘米)
+    // groot_group_interface.setGoalOrientationTolerance(0.05); // 姿态容差 (约 2.8 度)
+    
+    // groot_group_interface.setGoalJointTolerance(0.01); // 关节容差 
 
     // 添加物体到规划场景
     moveit_msgs::CollisionObject collision_object;
@@ -257,14 +298,15 @@ int main(int argc, char**argv)
     // 物体形状
     shape_msgs::SolidPrimitive primitive;
     primitive.type = primitive.BOX;
-    primitive.dimensions = {0.2, 0.2, 0.4}; // 长度×宽度×高度
+    double height = 0.2, width = 0.42, length = 0.2;
+    primitive.dimensions = {length, width, height}; // 长度×宽度×高度(x,y,z)
 
     // 物体初始位置 
     geometry_msgs::Pose object_pose;
     object_pose.orientation.w = 1.0;
-    object_pose.position.x = 0.5;
-    object_pose.position.y = 0.0;
-    object_pose.position.z = 1.2;
+    object_pose.position.x = 0.36;
+    object_pose.position.y = 0;
+    object_pose.position.z = 1.03;
 
     collision_object.primitives.push_back(primitive);
     collision_object.primitive_poses.push_back(object_pose);
@@ -274,13 +316,14 @@ int main(int argc, char**argv)
     collision_objects.push_back(collision_object);
     planning_scene_interface.addCollisionObjects(collision_objects);
     ROS_INFO("add box to scene");
-    ros::Duration(2.0).sleep(); // 等待场景更新，给更大物体更多时间
+    // ros::Duration(2.0).sleep(); // 等待场景更新，给更大物体更多时间
 
     moveit::core::RobotModelConstPtr kinematic_model = rocket_group_interface.getRobotModel();
     moveit::core::RobotStatePtr kinematic_state = rng_group_interface.getCurrentState();
-    const moveit::core::JointModelGroup* rocket_joint_model_group = kinematic_model->getJointModelGroup("rocket");
-    const moveit::core::JointModelGroup* groot_joint_model_group = kinematic_model->getJointModelGroup("groot");
-  
+    // printPose(kinematic_state);
+    const moveit::core::JointModelGroup* rocket_joint_model_group = kinematic_model->getJointModelGroup("right_rocket");
+    const moveit::core::JointModelGroup* groot_joint_model_group = kinematic_model->getJointModelGroup("left_groot");
+
     const std::vector<std::string>& rocket_joint_names = rocket_joint_model_group->getVariableNames();
     const std::vector<std::string>& groot_joint_names = groot_joint_model_group->getVariableNames();
     std::vector<double> rocket_joint_values;
@@ -292,15 +335,15 @@ int main(int argc, char**argv)
     
     // 针对物体调整两侧距离（物体宽度方向在y轴）
 
-    rocket_pre_grasp.position.y += 0.3;  // 右臂在物体右侧（y+方向）
-    groot_pre_grasp.position.y -= 0.3;   // 左臂在物体左侧（y-方向）
-    rocket_pre_grasp.position.z += 0.15;  // 更高的预抓取位置，避免碰撞
-    groot_pre_grasp.position.z += 0.15;
+    rocket_pre_grasp.position.y -= width;  // 右臂在物体右侧（y+方向）
+    groot_pre_grasp.position.y += width;   // 左臂在物体左侧（y-方向）
+    rocket_pre_grasp.position.z += height;  // 更高的预抓取位置，避免碰撞
+    groot_pre_grasp.position.z += height;
     
     // 末端面向物体（根据实际机械臂调整角度）
     tf2::Quaternion rocket_quat, groot_quat;
-    rocket_quat.setRPY(M_PI/2, 0, 0); // 右臂末端-left
-    groot_quat.setRPY(-M_PI/2, 0, 0);  // 左臂末端-right
+    rocket_quat.setRPY(0, 0, 0); // 右臂末端-left
+    groot_quat.setRPY(0, 0, 0);  // 左臂末端-right
     rocket_pre_grasp.orientation.x = rocket_quat.x();
     rocket_pre_grasp.orientation.y = rocket_quat.y();
     rocket_pre_grasp.orientation.z = rocket_quat.z();
@@ -309,47 +352,51 @@ int main(int argc, char**argv)
     groot_pre_grasp.orientation.x = groot_quat.x();
     groot_pre_grasp.orientation.y = groot_quat.y();
     groot_pre_grasp.orientation.z = groot_quat.z();
-    printPose(rocket_pre_grasp, groot_pre_grasp);
+    
     bool flag = 0;
     // flag = planDualArmToPoses(rng_group_interface, rocket_pre_grasp, groot_pre_grasp);
-    
-    std::vector<double> joint_values = {2.304, -0.931, 1.467, -3.640, -2.304, 0.026,4.007,-2.171,-1.479, 0.486,2.299,-5.877};//含末端
-    // std::vector<double> joint_values = {2.304, -0.931, 1.467, -3.640, -2.304,4.007,-2.171,-1.479, 0.486,2.299};//不含wrist_3末端
-    // std::vector<double> joint_values = {2.085, -0.463, 1.623, -4.346, -1.979, -0.022, -2.222, -2.720, -1.364, 0.929, 2.204, 0.005};
-    flag = setJoints(rng_group_interface, joint_values);//rocket-groot
-    
+    std::vector<double> joint_values = {-0.8,0,0,0,0,0,-0.8,0,0,0,0,0};
+    // std::vector<double> joint_values = {2.304, -0.931, 1.467, -3.640, -2.304, 0.026,4.007,-2.171,-1.479, 0.486,2.299,-5.877};//含末端
+
+    flag = setJoints(rng_group_interface, rocket_group_interface,groot_group_interface,joint_values);//rocket-groot
+
     if(flag)
     {
         ROS_INFO("------1.moving to pre-grasp------");
+        // printPose(kinematic_state);
     }
     else
     {
         ROS_ERROR("------1.fail to plan pre-grasp position------");
+
     }
 
 
     // 获取当前的允许碰撞矩阵
-    std::vector<std::string> allow_touch_links = {"groot_wrist_3_link", "rocket_wrist_3_link"};
-    allowCollisionWithObject("object_to_carry", allow_touch_links);
+    std::vector<std::string> allow_touch_links = {"L_wrist_roll_Link", "R_wrist_roll_Link"};
+    // std::vector<std::string> allow_touch_links = {"groot_wrist_3_link", "rocket_wrist_3_link"};
+    // allowCollisionWithObject("object_to_carry", allow_touch_links);
     
     // 2. 移动到抓取位置（接触物体，利用摩擦力）
     geometry_msgs::Pose rocket_grasp = rocket_pre_grasp;
     geometry_msgs::Pose groot_grasp = groot_pre_grasp;
     
     // 降低高度接触物体顶部
-    rocket_grasp.position.z = object_pose.position.z + 0.13; // 接触物体
-    groot_grasp.position.z = object_pose.position.z +0.13;
-    
-    // 靠近物体，确保接触（根据物体宽度调整）
-    rocket_grasp.position.y = object_pose.position.y + 0.1; // 右臂向左移动接触物体
-    groot_grasp.position.y = object_pose.position.y - 0.1;  // 左臂向右移动接触物体
+    rocket_grasp.position.z = object_pose.position.z ; // 接触物体
+    groot_grasp.position.z = object_pose.position.z;
 
-    rocket_grasp.position.x = object_pose.position.x - 0.05;
-    groot_grasp.position.x = object_pose.position.x - 0.05;
-    flag = planDualArmToPoses(rng_group_interface, rocket_grasp, groot_grasp);
+    // 靠近物体，确保接触（根据物体宽度调整）
+    rocket_grasp.position.y = object_pose.position.y - width/2; // 右臂向左移动接触物体
+    groot_grasp.position.y = object_pose.position.y + width/2;  // 左臂向右移动接触物体
+
+    rocket_grasp.position.x = object_pose.position.x;
+    groot_grasp.position.x = object_pose.position.x;
+
+    // flag = planDualArmToPoses(rng_group_interface, rocket_grasp, groot_grasp);
     
     moveit_msgs::AttachedCollisionObject attached_object;
-    attached_object.link_name = "groot_wrist_3_link";  
+    // attached_object.link_name = "groot_wrist_3_link";
+    attached_object.link_name = "L_wrist_roll_Link";  
     attached_object.object.id = "object_to_carry";                 // 场景中已有的物体 ID
     attached_object.object.operation = moveit_msgs::CollisionObject::ADD;
     std_msgs::Float64 effort;
@@ -359,16 +406,17 @@ int main(int argc, char**argv)
     {
         ROS_INFO("------2.touching object to grasp------");
         // 使用 MoveGroupInterface 的便利函数来附加 第二个参数通常是手掌，第三个参数是手指
-        rng_group_interface.attachObject("object_to_carry", "groot_wrist_3_link", allow_touch_links);
+        // rng_group_interface.attachObject("object_to_carry", "groot_wrist_3_link", allow_touch_links);
+        rng_group_interface.attachObject("object_to_carry", "L_wrist_roll_Link", allow_touch_links);
         // rng_group_interface.attachObject("object_to_carry", "rocket_wrist_3_link", allow_touch_links);
         auto attached_objects = planning_scene_interface.getAttachedObjects({"object_to_carry"});
-        // // 抓取前施加夹爪力矩
+        // 抓取前施加夹爪力矩
         
-        effort.data = 20.0;  // 力矩大小，单位 N·m，可按需调整
-        pub_rocket.publish(effort);
-        pub_groot.publish(effort);
-        ros::Duration(0.5).sleep();
-        ROS_INFO("Gripper effort applied: %.2f Nm", effort.data);
+        // effort.data = 20.0;  // 力矩大小，单位 N·m，可按需调整
+        // pub_rocket.publish(effort);
+        // pub_groot.publish(effort);
+        // ros::Duration(0.5).sleep();
+        // ROS_INFO("Gripper effort applied: %.2f Nm", effort.data);
         if (!attached_objects.empty()) {
             ROS_INFO("Object is attached successfully.");
         }
@@ -394,8 +442,10 @@ int main(int argc, char**argv)
     // 稍微抬起物体，避免摩擦桌面
     rocket_place.position.z += 0.4;
     groot_place.position.z += 0.4;
-
-    flag = planDualArmToPoses(rng_group_interface, rocket_place, groot_place);
+    
+    joint_values = {-1.1,0,0,0,0,0,-1.1,0,0,0,0,0};
+    flag = setJoints(rng_group_interface, rocket_group_interface,groot_group_interface,joint_values);//rocket-groot
+    // flag = planDualArmToPoses(rng_group_interface, rocket_place, groot_place);
     if(flag)
     {
         ROS_INFO("------3.lifting object------");
@@ -406,16 +456,18 @@ int main(int argc, char**argv)
     }
     // ros::Duration(3.0).sleep();
 
-    rocket_place.position.x -= 0.5;
-    groot_place.position.x -= 0.5;
-    flag = planDualArmToPoses(rng_group_interface, rocket_place, groot_place);
+    rocket_place.position.y += 0.2;
+    groot_place.position.y += 0.2;
+    // flag = planDualArmToPoses(rng_group_interface, rocket_place, groot_place);
+    joint_values = {-1.493,0.174,-0.163,0,0.031,-0.171,-0.957,0.151,0.145,-0.711,-0.004,-0.187};
+    flag = setJoints(rng_group_interface, rocket_group_interface,groot_group_interface,joint_values);//rocket-groot
     if(flag)
     {
-        ROS_INFO("------3.move object along x axis------");
+        ROS_INFO("------3.move object along y axis------");
     }
     else
     {
-        ROS_ERROR("------3.fail to move object along x axis------");
+        ROS_ERROR("------3.fail to move object along y axis------");
     }
     // 4. 放下物体到目标位置
     geometry_msgs::Pose rocket_place2 = rocket_place;
@@ -424,8 +476,10 @@ int main(int argc, char**argv)
     // 放下物体
     rocket_place2.position.z -= 0.4;
     groot_place2.position.z -= 0.4;
-
-    flag = planDualArmToPoses(rng_group_interface, rocket_place2, groot_place2);
+    // flag = planDualArmToPoses(rng_group_interface, rocket_place2, groot_place2);
+    
+    joint_values = {-0.563,0.174,-0.163,0,0.031,-0.171,-0.053,0.151,0.145,-0.711,-0.004,-0.187};
+    flag = setJoints(rng_group_interface, rocket_group_interface,groot_group_interface,joint_values);//rocket-groot
     if(flag)
     {
         ROS_INFO("------4.putting down object------");
@@ -436,27 +490,30 @@ int main(int argc, char**argv)
         ROS_ERROR("------4.fail to put down object------");
     }
 
-    rng_group_interface.detachObject("object_to_carry");
-    // 释放夹爪
-    effort.data = 0.0;
-    pub_rocket.publish(effort);
-    pub_groot.publish(effort);
-    ROS_INFO("Gripper released");
+    // rng_group_interface.detachObject("object_to_carry");
+    // // 释放夹爪
+    // // effort.data = 0.0;
+    // // pub_rocket.publish(effort);
+    // // pub_groot.publish(effort);
+    // ROS_INFO("Gripper released");
     
     // 5. 离开物体（释放）
     geometry_msgs::Pose rocket_release = rocket_place2;
     geometry_msgs::Pose groot_release = groot_place2;
     
     // 远离物体（比预抓取位置更远，确保释放）
-    rocket_release.position.y += 0.2;
-    groot_release.position.y -= 0.2;
+    rocket_release.position.y -= 0.2;
+    groot_release.position.y += 0.2;
     // 抬高高度
-    rocket_release.position.z += 0.8;
-    groot_release.position.z += 0.8;
+    rocket_release.position.z += 0.3;
+    groot_release.position.z += 0.3;
 
-    // rng_group_interface.detachObject("object_to_carry");
+    rng_group_interface.detachObject("object_to_carry");
 
-    flag = planDualArmToPoses(rng_group_interface, rocket_release, groot_release);
+    // flag = planDualArmToPoses(rng_group_interface, rocket_release, groot_release);
+
+    joint_values = {0,0,0,0,0,0,0,0,0,0,0,0};
+    flag = setJoints(rng_group_interface, rocket_group_interface,groot_group_interface,joint_values);//rocket-groot
    
     if(flag)
     {

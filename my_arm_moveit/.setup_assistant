@@ -1,0 +1,11 @@
+moveit_setup_assistant_config:
+  URDF:
+    package: SEAG_2_URDF
+    relative_path: urdf/SEAG_2_URDF.urdf
+    xacro_args: ""
+  SRDF:
+    relative_path: config/SEAG_2_URDF.srdf
+  CONFIG:
+    author_name: zjw
+    author_email: 1932898905@qq.com
+    generated_timestamp: 1756372827

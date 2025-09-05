@@ -1,0 +1,39 @@
+controller_list:
+  - name: fake_left_groot_controller
+    type: $(arg fake_execution_type)
+    joints:
+      - L_shoulder_pitch_Joint
+      - L_shoulder_roll_Joint
+      - L_shoulder_yaw_Joint
+      - L_elbow_pitch_Joint
+      - L_elbow_yaw_Joint
+      - L_wrist_roll_Joint
+  - name: fake_right_rocket_controller
+    type: $(arg fake_execution_type)
+    joints:
+      - R_shoulder_pitch_Joint
+      - R_shoulder_roll_Joint
+      - R_shoulder_yaw_Joint
+      - R_elbow_pitch_Joint
+      - R_elbow_yaw_Joint
+      - R_wrist_roll_Joint
+  # - name: fake_rocket_and_groot_controller
+  #   type: $(arg fake_execution_type)
+  #   joints:
+  #     - L_shoulder_pitch_Joint
+  #     - L_shoulder_roll_Joint
+  #     - L_shoulder_yaw_Joint
+  #     - L_elbow_pitch_Joint
+  #     - L_elbow_yaw_Joint
+  #     - L_wrist_roll_Joint
+  #     - R_shoulder_pitch_Joint
+  #     - R_shoulder_roll_Joint
+  #     - R_shoulder_yaw_Joint
+  #     - R_elbow_pitch_Joint
+  #     - R_elbow_yaw_Joint
+  #     - R_wrist_roll_Joint
+initial:  # Define initial robot poses per group
+  - group: left_groot
+    pose: home
+  - group: right_rocket
+    pose: home

@@ -25,8 +25,8 @@ int main(int argc, char** argv)
   
   std::vector<double> joint_values;
   moveit::planning_interface::MoveGroupInterface rng_group_interface("rocket_and_groot");
-  moveit::planning_interface::MoveGroupInterface rocket_group_interface("rocket");//right
-  moveit::planning_interface::MoveGroupInterface groot_group_interface("groot");//left
+  moveit::planning_interface::MoveGroupInterface rocket_group_interface("right_rocket");//right
+  moveit::planning_interface::MoveGroupInterface groot_group_interface("left_groot");//left
   // 定义碰撞物体
   moveit_msgs::CollisionObject collision_object;
   collision_object.id = "box_to_carry"; // 物体唯一ID
@@ -62,8 +62,8 @@ int main(int argc, char** argv)
   
   moveit::core::RobotModelConstPtr kinematic_model = rocket_group_interface.getRobotModel();
   moveit::core::RobotStatePtr kinematic_state = rng_group_interface.getCurrentState();
-  const moveit::core::JointModelGroup* rocket_joint_model_group = kinematic_model->getJointModelGroup("rocket");
-  const moveit::core::JointModelGroup* groot_joint_model_group = kinematic_model->getJointModelGroup("groot");
+  const moveit::core::JointModelGroup* rocket_joint_model_group = kinematic_model->getJointModelGroup("right_rocket");
+  const moveit::core::JointModelGroup* groot_joint_model_group = kinematic_model->getJointModelGroup("left_groot");
 
   const std::vector<std::string>& rocket_joint_names = rocket_joint_model_group->getVariableNames();
   const std::vector<std::string>& groot_joint_names = groot_joint_model_group->getVariableNames();

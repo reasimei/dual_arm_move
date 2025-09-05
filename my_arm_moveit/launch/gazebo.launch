@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<launch>
+  <!-- Gazebo options -->
+  <arg name="gazebo_gui" default="true" doc="Start Gazebo GUI"/>
+  <arg name="paused" default="false" doc="Start Gazebo paused"/>
+  <arg name="world_name" default="worlds/empty.world" doc="Gazebo world file"/>
+  <arg name="world_pose" default="-x 0 -y 0 -z 0 -R 0 -P 0 -Y 0" doc="Pose to spawn the robot at"/>
+  <arg name="initial_joint_positions" default=" -J L_elbow_pitch_Joint 0 -J L_elbow_yaw_Joint 0 -J L_shoulder_pitch_Joint 0 -J L_shoulder_roll_Joint 0 -J L_shoulder_yaw_Joint 0 -J L_wrist_roll_Joint 0 -J R_elbow_pitch_Joint 0 -J R_elbow_yaw_Joint 0 -J R_shoulder_pitch_Joint 0 -J R_shoulder_roll_Joint 0 -J R_shoulder_yaw_Joint 0 -J R_wrist_roll_Joint 0" doc="Initial joint configuration of the robot"/>
+
+  <!-- Start Gazebo paused to allow the controllers to pickup the initial pose -->
+  <include file="$(find gazebo_ros)/launch/empty_world.launch" pass_all_args="true">
+    <arg name="paused" value="true"/>
+  </include>
+
+  <!-- Set the robot urdf on the parameter server -->
+  <param name="robot_description" textfile="$(find SEAG_2_URDF)/urdf/SEAG_2_URDF.urdf" />
+
+  <!-- Unpause the simulation after loading the robot model -->
+  <arg name="unpause" value="$(eval '' if arg('paused') else '-unpause')" />
+
+  <!-- Spawn the robot in Gazebo -->
+  <node name="spawn_gazebo_model" pkg="gazebo_ros" type="spawn_model" args="-urdf -param robot_description -model robot $(arg unpause) $(arg world_pose) $(arg initial_joint_positions)"
+    respawn="false" output="screen" />
+  
+  <!-- <node name="spawn_urdf" pkg="gazebo_ros" type="spawn_model"
+    args="-urdf -model seag2 -param robot_description $(arg unpause) $(arg world_pose) $(arg initial_joint_positions)" /> -->
+
+    <!-- 加载搬运物体 -->
+  <node name="spawn_object" pkg="gazebo_ros" type="spawn_model" output="screen"
+      args="-file $(find dual_arm_demo)/urdf/object.urdf.xacro
+            -urdf
+            -model object_to_carry
+            -x 0.5 -y 0 -z 1.1"/>
+
+  <!-- Load the controller parameters onto the parameter server -->
+  <rosparam file="$(find my_arm_moveit)/config/gazebo_controllers.yaml" />
+  <include file="$(dirname)/ros_controllers.launch"/>
+
+  <!-- Spawn the Gazebo ROS controllers -->
+  <node name="gazebo_controller_spawner" pkg="controller_manager" type="spawner" respawn="false" output="screen" args="joint_state_controller" />
+
+  <!-- Given the published joint states, publish tf for the robot links -->
+  <node name="robot_state_publisher" pkg="robot_state_publisher" type="robot_state_publisher" respawn="true" output="screen" />
+</launch>

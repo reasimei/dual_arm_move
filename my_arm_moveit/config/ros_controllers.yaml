@@ -1,0 +1,108 @@
+left_groot_controller:
+  type: position_controllers/JointTrajectoryController
+  joints:
+    - L_shoulder_pitch_Joint
+    - L_shoulder_roll_Joint
+    - L_shoulder_yaw_Joint
+    - L_elbow_pitch_Joint
+    - L_elbow_yaw_Joint
+    - L_wrist_roll_Joint
+  gains:
+    L_shoulder_pitch_Joint:
+      p: 100
+      i: 0.5
+      d: 10
+      i_clamp: 0
+    L_shoulder_roll_Joint:
+      p: 50
+      i: 0.5
+      d: 10
+      i_clamp: 5
+    L_shoulder_yaw_Joint:
+      p: 40
+      i: 0.5
+      d: 8
+      i_clamp: 5
+    L_elbow_pitch_Joint:
+      p: 35
+      i: 0.5
+      d: 7
+      i_clamp: 5
+    L_elbow_yaw_Joint:
+      p: 35
+      i: 0.5
+      d: 7
+      i_clamp: 5
+    L_wrist_roll_Joint:
+      p: 20
+      i: 0.3
+      d: 5
+      i_clamp: 3
+
+
+  constraints:
+    goal_time: 1.0
+    stopped_velocity_tolerance: 0
+    L_shoulder_pitch_Joint: {goal: 0.01, trajectory: 0.02}
+    L_shoulder_roll_Joint: {goal: 0.01, trajectory: 0.02}
+    L_shoulder_yaw_Joint: {goal: 0.01, trajectory: 0.02}
+    L_elbow_pitch_Joint: {goal: 0.01, trajectory: 0.02}
+    L_elbow_yaw_Joint: {goal: 0.01, trajectory: 0.02}
+    L_wrist_roll_Joint: {goal: 0.01, trajectory: 0.02}
+
+  stop_trajectory_duration: 0.5
+  state_publish_rate:  25
+  action_monitor_rate: 10
+right_rocket_controller:
+  type: position_controllers/JointTrajectoryController
+  joints:
+    - R_shoulder_pitch_Joint
+    - R_shoulder_roll_Joint
+    - R_shoulder_yaw_Joint
+    - R_elbow_pitch_Joint
+    - R_elbow_yaw_Joint
+    - R_wrist_roll_Joint
+  gains:
+    R_shoulder_pitch_Joint:
+      p: 100
+      i: 0.5
+      d: 10
+      i_clamp: 5
+    R_shoulder_roll_Joint:
+      p: 50
+      i: 0.5
+      d: 10
+      i_clamp: 5
+    R_shoulder_yaw_Joint:
+      p: 40
+      i: 0.5
+      d: 8
+      i_clamp: 5
+    R_elbow_pitch_Joint:
+      p: 35
+      i: 0.5
+      d: 7
+      i_clamp: 5
+    R_elbow_yaw_Joint:
+      p: 35
+      i: 0.5
+      d: 7
+      i_clamp: 5
+    R_wrist_roll_Joint:
+      p: 20
+      i: 0.3
+      d: 5
+      i_clamp: 3
+
+  constraints:
+    goal_time: 1
+    stopped_velocity_tolerance: 0
+    R_shoulder_pitch_Joint: {goal: 0.01, trajectory: 0.02}
+    R_shoulder_roll_Joint: {goal: 0.01, trajectory: 0.02}
+    R_shoulder_yaw_Joint: {goal: 0.01, trajectory: 0.02}
+    R_elbow_pitch_Joint: {goal: 0.01, trajectory: 0.02}
+    R_elbow_yaw_Joint: {goal: 0.01, trajectory: 0.02}
+    R_wrist_roll_Joint: {goal: 0.01, trajectory: 0.02}
+  stop_trajectory_duration: 0.5
+  state_publish_rate:  25
+  action_monitor_rate: 10
