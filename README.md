@@ -53,6 +53,7 @@ roslaunch moveit_setup_assistant setup_assistant.launch
 2.执行catkin build && source ~/dual_arm2_ws/devel/setup.bash，将包纳入工作空间
 3.在MoveIt Setup Assistant中导入新机器人模型，生成新的config，launch文件保存在my_arm_moveit中
 4.添加虚拟 world_link 在 seag2.urdf.xacro 或 .urdf 文件中：
+```bash
 <link name="world"/>
 
 <joint name="world_to_base" type="fixed">
@@ -60,13 +61,14 @@ roslaunch moveit_setup_assistant setup_assistant.launch
     <child link="base_link"/>
     <origin xyz="0 0 1" rpy="0 0 0"/>
 </joint>
-
-5.srdf     
+```
+5.srdf
+```bash     
     <group name="rocket_and_groot">
         <group name="right_rocket"/>
         <group name="left_groot"/>
     </group>
-
+```
 6.urdf hardware_interface/EffortJointInterface替换成hardware_interface/PositionJointInterface（不会抖了）
 
 
